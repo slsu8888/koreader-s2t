@@ -24,9 +24,9 @@ jobs:
     uses: $/.github/workflows/lint.yml
 
   build:
-    name: Build Kindle
+    name: Build Kindle & Android
     needs: lint
     uses: $/.github/workflows/build.yml
     with:
-      jobs: "kindlehf kindlepw2"
+      jobs: "kindlehf kindlepw2 android-arm64 android-arm"
       artifacts: true
