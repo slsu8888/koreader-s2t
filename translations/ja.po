@@ -1,0 +1,237 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: KOReader\n"
+"Report-Msgid-Bugs-To: \n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Reading direction"
+msgstr "読書方向"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Original (EPUB default)"
+msgstr "オリジナル（EPUB デフォルト）"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Horizontal (left to right)"
+msgstr "横書き（左から右）"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Vertical (right to left)"
+msgstr "縦書き（右から左）"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Follow the writing mode and page progression defined in the original EPUB file."
+msgstr "元の EPUB ファイルで定義された書字方向とページ進行方向に従います。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Display text horizontally and turn pages from left to right."
+msgstr "本文を横書きで表示し、左から右へページをめくります。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Display text vertically in columns from right to left and turn pages from right to left."
+msgstr "本文を右から左への縦書きで表示し、右から左へページをめくります。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Reading direction: Original (EPUB default)."
+msgstr "読書方向：オリジナル（EPUB デフォルト）。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Reading direction: Horizontal (left to right)."
+msgstr "読書方向：横書き（左から右）。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Reading direction: Vertical (right to left)."
+msgstr "読書方向：縦書き（右から左）。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Set default reading direction to %1?"
+msgstr "デフォルトの読書方向を「%1」に設定しますか？"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Chinese script"
+msgstr "中国語簡繁変換"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Traditional Chinese"
+msgstr "繁体字中国語"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Simplified Chinese"
+msgstr "簡体字中国語"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Display the original EPUB file without character conversion."
+msgstr "文字変換を行わず元の EPUB ファイルを表示します。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Convert Simplified Chinese text to Traditional Chinese using OpenCC."
+msgstr "OpenCC を使用して簡体字中国語を繁体字中国語に変換します。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Convert Traditional Chinese text to Simplified Chinese using OpenCC."
+msgstr "OpenCC を使用して繁体字中国語を簡体字中国語に変換します。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Use Taiwan phrases"
+msgstr "台湾慣用語を使用"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Convert regional vocabulary (e.g., 软件 ↔ 軟體, 鼠标 ↔ 滑鼠) in addition to character forms."
+msgstr "字形に加えて地域語彙（例：软件 ↔ 軟體、鼠标 ↔ 滑鼠）も変換します。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Normalize punctuation"
+msgstr "句読点を正規化"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Convert quotation marks (“”/‘’ ↔ 「」/『』), ellipses, em-dashes, and halfwidth CJK punctuation."
+msgstr "引用符（“”/‘’ ↔ 「」/『』）、三点リーダー、ダッシュ、半角句読点を変換します。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Converting Chinese characters…"
+msgstr "中国語文字を変換中…"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Chinese script conversion is not supported for this file format."
+msgstr "このファイル形式は中国語簡繁変換に対応していません。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Failed to convert document: %1"
+msgstr "ドキュメントの変換に失敗しました：%1"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Chinese script: Original (EPUB default)."
+msgstr "中国語簡繁変換：オリジナル（EPUB デフォルト）。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Chinese script: Traditional Chinese."
+msgstr "中国語簡繁変換：繁体字中国語。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Chinese script: Simplified Chinese."
+msgstr "中国語簡繁変換：簡体字中国語。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Taiwan phrases enabled."
+msgstr "台湾慣用語を有効にしました。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Taiwan phrases disabled."
+msgstr "台湾慣用語を無効にしました。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Punctuation normalization enabled."
+msgstr "句読点の正規化を有効にしました。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Punctuation normalization disabled."
+msgstr "句読点の正規化を無効にしました。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Set default Chinese script to %1?"
+msgstr "デフォルトの中国語簡繁設定を「%1」にしますか？"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Enable Taiwan phrases by default?"
+msgstr "台湾慣用語をデフォルトで有効にしますか？"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Disable Taiwan phrases by default?"
+msgstr "台湾慣用語をデフォルトで無効にしますか？"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Enable punctuation normalization by default?"
+msgstr "句読点の正規化をデフォルトで有効にしますか？"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Disable punctuation normalization by default?"
+msgstr "句読点の正規化をデフォルトで無効にしますか？"
+
+#: frontend/dispatcher.lua
+msgid "Set reading direction"
+msgstr "読書方向を設定"
+
+#: frontend/dispatcher.lua
+msgid "Set Chinese script"
+msgstr "中国語簡繁変換を設定"
+
+#: frontend/dispatcher.lua
+msgid "original"
+msgstr "オリジナル"
+
+#: frontend/dispatcher.lua
+msgid "horizontal"
+msgstr "横書き"
+
+#: frontend/dispatcher.lua
+msgid "vertical"
+msgstr "縦書き"
+
+#: frontend/dispatcher.lua
+msgid "traditional"
+msgstr "繁体字"
+
+#: frontend/dispatcher.lua
+msgid "simplified"
+msgstr "簡体字"
+
+#: frontend/apps/reader/modules/reader_auto_direction.lua
+msgid "RTL page order detected – switching automatically."
+msgstr "右開きページ順を検出しました。自動的に切り替えます。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Diagnose vertical font"
+msgstr "縦書きフォントを診断"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical font diagnosis"
+msgstr "縦書きフォント診断"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Selected font: %1"
+msgstr "選択中のフォント：%1"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "The selected font could not be inspected."
+msgstr "選択中のフォントを検査できませんでした。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical metrics: available."
+msgstr "縦書きメトリクス：利用可能。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical metrics: not available."
+msgstr "縦書きメトリクス：未対応。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical metrics could not be inspected."
+msgstr "縦書きメトリクスを検査できませんでした。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical glyph forms: available."
+msgstr "縦書き字形：利用可能。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical glyph forms: not available."
+msgstr "縦書き字形：未対応。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical glyph forms could not be inspected."
+msgstr "縦書き字形を検査できませんでした。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical glyph forms: partially available."
+msgstr "縦書き字形：一部利用可能。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "This font can still be used. If punctuation or brackets look incorrect, try another font."
+msgstr "このフォントは引き続き使用できます。句読点や括弧の表示が崩れる場合は別のフォントをお試しください。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "The book provides embedded fonts. This diagnosis covers the selected font; text may still use a different font."
+msgstr "この書籍には埋め込みフォントが含まれています。この診断は選択中のフォントのみを対象としており、本文には別のフォントが使われる場合があります。"

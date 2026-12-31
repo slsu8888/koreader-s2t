@@ -196,12 +196,12 @@ function ReaderChinese:genChineseScriptMenu()
         },
         {
             id = "traditional",
-            text = _("Traditional Chinese (繁體中文)"),
+            text = _("Traditional Chinese"),
             help_text = _("Convert Simplified Chinese text to Traditional Chinese using OpenCC."),
         },
         {
             id = "simplified",
-            text = _("Simplified Chinese (简体中文)"),
+            text = _("Simplified Chinese"),
             help_text = _("Convert Traditional Chinese text to Simplified Chinese using OpenCC."),
         },
     }
@@ -227,7 +227,7 @@ function ReaderChinese:genChineseScriptMenu()
     end
 
     table.insert(sub_table, {
-        text = _("Use Taiwan phrases (台灣慣用語)"),
+        text = _("Use Taiwan phrases"),
         help_text = _("Convert regional vocabulary (e.g., 软件 ↔ 軟體, 鼠标 ↔ 滑鼠) in addition to character forms."),
         checked_func = function()
             return self.use_taiwan_phrases
@@ -251,7 +251,7 @@ function ReaderChinese:genChineseScriptMenu()
     })
 
     table.insert(sub_table, {
-        text = _("Normalize punctuation (標點正規化)"),
+        text = _("Normalize punctuation"),
         help_text = _("Convert quotation marks (“”/‘’ ↔ 「」/『』), ellipses, em-dashes, and halfwidth CJK punctuation."),
         checked_func = function()
             return self.convert_punctuation

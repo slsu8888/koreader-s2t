@@ -1,0 +1,237 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: KOReader\n"
+"Report-Msgid-Bugs-To: \n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Reading direction"
+msgstr "閱讀方向"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Original (EPUB default)"
+msgstr "原始檔案（EPUB 預設）"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Horizontal (left to right)"
+msgstr "橫排（由左至右）"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Vertical (right to left)"
+msgstr "直排（由右至左）"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Follow the writing mode and page progression defined in the original EPUB file."
+msgstr "依照原始 EPUB 檔案定義的書寫方向與翻頁順序顯示。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Display text horizontally and turn pages from left to right."
+msgstr "以橫排顯示內文，並由左至右翻頁。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Display text vertically in columns from right to left and turn pages from right to left."
+msgstr "以直排由右至左分欄顯示內文，並由右至左翻頁。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Reading direction: Original (EPUB default)."
+msgstr "閱讀方向：原始檔案（EPUB 預設）。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Reading direction: Horizontal (left to right)."
+msgstr "閱讀方向：橫排（由左至右）。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Reading direction: Vertical (right to left)."
+msgstr "閱讀方向：直排（由右至左）。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Set default reading direction to %1?"
+msgstr "是否將預設閱讀方向設為「%1」？"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Chinese script"
+msgstr "中文繁簡轉換"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Traditional Chinese"
+msgstr "繁體中文"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Simplified Chinese"
+msgstr "簡體中文"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Display the original EPUB file without character conversion."
+msgstr "顯示原始 EPUB 檔案，不進行繁簡轉換。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Convert Simplified Chinese text to Traditional Chinese using OpenCC."
+msgstr "使用 OpenCC 將簡體中文轉換為繁體中文。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Convert Traditional Chinese text to Simplified Chinese using OpenCC."
+msgstr "使用 OpenCC 將繁體中文轉換為簡體中文。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Use Taiwan phrases"
+msgstr "使用台灣慣用語"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Convert regional vocabulary (e.g., 软件 ↔ 軟體, 鼠标 ↔ 滑鼠) in addition to character forms."
+msgstr "除字形轉換外，同時轉換地區詞彙（例如：软件 ↔ 軟體、鼠标 ↔ 滑鼠）。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Normalize punctuation"
+msgstr "標點正規化"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Convert quotation marks (“”/‘’ ↔ 「」/『』), ellipses, em-dashes, and halfwidth CJK punctuation."
+msgstr "轉換引號（“”/‘’ ↔ 「」/『』）、刪節號、破折號與半形中文標點。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Converting Chinese characters…"
+msgstr "正在轉換中文繁簡字元…"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Chinese script conversion is not supported for this file format."
+msgstr "此檔案格式不支援中文繁簡轉換。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Failed to convert document: %1"
+msgstr "轉換文件失敗：%1"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Chinese script: Original (EPUB default)."
+msgstr "中文繁簡：原始檔案（EPUB 預設）。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Chinese script: Traditional Chinese."
+msgstr "中文繁簡：繁體中文。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Chinese script: Simplified Chinese."
+msgstr "中文繁簡：簡體中文。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Taiwan phrases enabled."
+msgstr "已啟用台灣慣用語。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Taiwan phrases disabled."
+msgstr "已停用台灣慣用語。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Punctuation normalization enabled."
+msgstr "已啟用標點正規化。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Punctuation normalization disabled."
+msgstr "已停用標點正規化。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Set default Chinese script to %1?"
+msgstr "是否將預設中文繁簡設為「%1」？"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Enable Taiwan phrases by default?"
+msgstr "是否預設啟用台灣慣用語？"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Disable Taiwan phrases by default?"
+msgstr "是否預設停用台灣慣用語？"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Enable punctuation normalization by default?"
+msgstr "是否預設啟用標點正規化？"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Disable punctuation normalization by default?"
+msgstr "是否預設停用標點正規化？"
+
+#: frontend/dispatcher.lua
+msgid "Set reading direction"
+msgstr "設定閱讀方向"
+
+#: frontend/dispatcher.lua
+msgid "Set Chinese script"
+msgstr "設定中文繁簡轉換"
+
+#: frontend/dispatcher.lua
+msgid "original"
+msgstr "原始"
+
+#: frontend/dispatcher.lua
+msgid "horizontal"
+msgstr "橫排"
+
+#: frontend/dispatcher.lua
+msgid "vertical"
+msgstr "直排"
+
+#: frontend/dispatcher.lua
+msgid "traditional"
+msgstr "繁體"
+
+#: frontend/dispatcher.lua
+msgid "simplified"
+msgstr "簡體"
+
+#: frontend/apps/reader/modules/reader_auto_direction.lua
+msgid "RTL page order detected – switching automatically."
+msgstr "偵測到由右至左翻頁順序，已自動切換。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Diagnose vertical font"
+msgstr "診斷直排字型"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical font diagnosis"
+msgstr "直排字型診斷"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Selected font: %1"
+msgstr "所選字型：%1"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "The selected font could not be inspected."
+msgstr "無法檢查所選字型。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical metrics: available."
+msgstr "直排度量：可用。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical metrics: not available."
+msgstr "直排度量：未提供。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical metrics could not be inspected."
+msgstr "無法檢查直排度量。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical glyph forms: available."
+msgstr "直排字形：可用。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical glyph forms: not available."
+msgstr "直排字形：未提供。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical glyph forms could not be inspected."
+msgstr "無法檢查直排字形。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "Vertical glyph forms: partially available."
+msgstr "直排字形：部分可用。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "This font can still be used. If punctuation or brackets look incorrect, try another font."
+msgstr "此字型仍可使用。若標點符號或括號顯示異常，請嘗試其他字型。"
+
+#: frontend/apps/reader/modules/readerfont.lua
+msgid "The book provides embedded fonts. This diagnosis covers the selected font; text may still use a different font."
+msgstr "此書內嵌字型。本診斷僅針對所選字型，內文可能仍會使用其他字型。"
