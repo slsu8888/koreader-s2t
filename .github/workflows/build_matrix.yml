@@ -335,6 +335,56 @@ jobs:
         # symlinks (e.g. `data/dict`) to trip 7zip during artifact generation…
         run: make --assume-old=all skeleton update
 
+      - name: Restore Android debug keystore
+        id: android-keystore-cache
+        if: matrix.artifacts && startsWith(matrix.id, 'android-')
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .ci-android-debug.keystore
+          key: ${{ inputs.cache_epoch }}-android-debug-keystore-v1
+
+      - name: Sign and verify Android APK
+        if: matrix.artifacts && startsWith(matrix.id, 'android-')
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          APKSIGNER="$(find "${SDK_DIR:-/}" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          ZIPALIGN="$(find "${SDK_DIR:-/}" -name zipalign -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          test -n "${APKSIGNER}" || { echo "ERROR: apksigner not found"; exit 1; }
+          if [[ ! -f .ci-android-debug.keystore ]]; then
+            keytool -genkeypair -noprompt -v \
+              -keystore .ci-android-debug.keystore \
+              -storepass android -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=KOReader S2T,O=Android,C=US"
+          fi
+          for apk in koreader-*.apk; do
+            [[ -f "${apk}" ]] || continue
+            if ! "${APKSIGNER}" verify "${apk}" >/dev/null 2>&1; then
+              if [[ -n "${ZIPALIGN}" ]]; then
+                "${ZIPALIGN}" -p -f 4 "${apk}" "${apk}.aligned"
+                mv "${apk}.aligned" "${apk}"
+              fi
+              "${APKSIGNER}" sign \
+                --ks .ci-android-debug.keystore \
+                --ks-pass pass:android \
+                --key-pass pass:android \
+                --ks-key-alias androiddebugkey \
+                "${apk}"
+              rm -f "${apk}.idsig"
+            fi
+            "${APKSIGNER}" verify --verbose "${apk}"
+          done
+
+      - name: Save Android debug keystore
+        if: matrix.artifacts && startsWith(matrix.id, 'android-') && steps.android-keystore-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .ci-android-debug.keystore
+          key: ${{ inputs.cache_epoch }}-android-debug-keystore-v1
+
       - name: Upload artifacts
         if: matrix.artifacts
         uses: $/.github/actions/upload-artifacts
