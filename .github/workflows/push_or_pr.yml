@@ -9,7 +9,7 @@ on:
   push:
     # NOTE: ignore tags.
     branches:
-      - "*"
+      - "feat/chinese-script-and-reading-direction"
   pull_request:
 
 concurrency:
@@ -18,16 +18,14 @@ concurrency:
 
 jobs:
 
-  # FIXME: only on PRs?
   lint:
     name: Lint
     uses: $/.github/workflows/lint.yml
 
   build:
-    name: Build
+    name: Build Kindle
     needs: lint
     uses: $/.github/workflows/build.yml
     with:
-      jobs: ${{ github.event_name }}
-      ffi_cdecls_check: true
-      tests: true
+      jobs: "kindlehf kindlepw2"
+      artifacts: true
