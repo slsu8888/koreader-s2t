@@ -47,6 +47,8 @@ local order = {
         "----------------------------",
         "set_render_style",
         "style_tweaks",
+        "reading_direction",
+        "chinese_script",
         "----------------------------",
         "change_font",
         "typography",

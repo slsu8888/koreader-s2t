@@ -20,6 +20,36 @@ local T = require("ffi/util").template
 
 local icon_size = Screen:scaleBySize(0.8 * G_defaults:readSetting("DGENERIC_ICON_SIZE")) -- square icons
 
+-- Button labels and positions follow UI mirroring. These helpers only flip
+-- button actions for inverse page order.
+local function getSearchButtonDirections(inverse_reading_order)
+    local backward_direction = 1
+    local forward_direction = 0
+    if inverse_reading_order then
+        backward_direction, forward_direction = forward_direction, backward_direction
+    end
+    return backward_direction, forward_direction
+end
+
+local function getSearchButtonViewRels(inverse_reading_order)
+    local backward_view_rel = -1
+    local forward_view_rel = 1
+    if inverse_reading_order then
+        backward_view_rel, forward_view_rel = forward_view_rel, backward_view_rel
+    end
+    return backward_view_rel, forward_view_rel
+end
+
+local function getResultNavigationIndexes(index, items_nb, inverse_reading_order)
+    local left_index, right_index = index - 1, index + 1
+    local left_hold_index, right_hold_index = 1, items_nb
+    if inverse_reading_order then
+        left_index, right_index = right_index, left_index
+        left_hold_index, right_hold_index = right_hold_index, left_hold_index
+    end
+    return left_index, right_index, left_hold_index, right_hold_index
+end
+
 local ReaderSearch = InputContainer:extend{
     direction = 0, -- 0 for search forward, 1 for search backward
     case_insensitive = true, -- default to case insensitive
@@ -312,6 +342,7 @@ end
 
 function ReaderSearch:onShowFulltextSearchInput(search_string)
     local backward_text, forward_text = BD.getArrowLabels()
+    local backward_direction, forward_direction = getSearchButtonDirections(self.view.inverse_reading_order)
     self.input_dialog = InputDialog:new{
         title = _("Enter text to search for"),
         width = math.floor(math.min(Screen:getWidth(), Screen:getHeight()) * 0.9),
@@ -335,14 +366,14 @@ function ReaderSearch:onShowFulltextSearchInput(search_string)
                 {
                     text = backward_text,
                     callback = function()
-                        self:searchCallback(1)
+                        self:searchCallback(backward_direction)
                     end,
                 },
                 {
                     text = forward_text,
                     is_enter_default = true,
                     callback = function()
-                        self:searchCallback(0)
+                        self:searchCallback(forward_direction)
                     end,
                 },
             },
@@ -575,6 +606,13 @@ function ReaderSearch:onShowSearchDialog(text, direction, search_type, case_inse
     local _mirrored_ui = self.mirrored_ui
     local invert_buttons = self.ui.view:shouldInvertBiDiLayoutMirroring()
     local backward_text, forward_text, from_start_text, from_end_text = BD.getArrowLabels()
+    local search_from_start = self.searchFromStart
+    local search_from_end = self.searchFromEnd
+    local backward_direction, forward_direction = getSearchButtonDirections(self.view.inverse_reading_order)
+    local backward_view_rel, forward_view_rel = getSearchButtonViewRels(self.view.inverse_reading_order)
+    if self.view.inverse_reading_order then
+        search_from_start, search_from_end = search_from_end, search_from_start
+    end
     -- We can't use BD.invert() as we are not fullscreen and it would re-invert other
     -- Reader features like footer. So, we need to re-order all the things ourselves.
     if invert_buttons then
@@ -595,15 +633,15 @@ function ReaderSearch:onShowSearchDialog(text, direction, search_type, case_inse
             text = from_start_text,
             vsync = true,
             key_bindings = has_modifier and { modifier, { "LPgBack", "RPgBack" } } or nil,
-            callback = search(self.searchFromStart, text, nil),
+            callback = search(search_from_start, text, nil),
         },
         {
             text = backward_text,
             vsync = true,
             key_bindings = has_modifier and { modifier, direction_left } or nil,
             callback = function()
-                if self.ui.rolling or zoom_to_page or not self.ui.paging:onGotoViewRel(-1, true) then
-                    search(self.searchNext, text, 1)()
+                if self.ui.rolling or zoom_to_page or not self.ui.paging:onGotoViewRel(backward_view_rel, true) then
+                    search(self.searchNext, text, backward_direction)()
                 end
             end,
         },
@@ -649,8 +687,8 @@ function ReaderSearch:onShowSearchDialog(text, direction, search_type, case_inse
             vsync = true,
             key_bindings = has_modifier and { modifier, direction_right } or nil,
             callback = function()
-                if self.ui.rolling or zoom_to_page or not self.ui.paging:onGotoViewRel(1, true) then
-                    search(self.searchNext, text, 0)()
+                if self.ui.rolling or zoom_to_page or not self.ui.paging:onGotoViewRel(forward_view_rel, true) then
+                    search(self.searchNext, text, forward_direction)()
                 end
             end,
         },
@@ -658,7 +696,7 @@ function ReaderSearch:onShowSearchDialog(text, direction, search_type, case_inse
             text = from_end_text,
             vsync = true,
             key_bindings = has_modifier and { modifier, { "LPgFwd", "RPgFwd" } } or nil,
-            callback = search(self.searchFromEnd, text, nil),
+            callback = search(search_from_end, text, nil),
         },
     }
     if invert_buttons then
@@ -978,6 +1016,9 @@ function ReaderSearch:gotoResultsItem(start_index, save_current_location)
     local current_index = start_index
     local max_items = #self.result_menu.item_table
     local max_pages = self.ui.document:getPageCount()
+    local function getNavigationIndexes()
+        return getResultNavigationIndexes(current_index, max_items, self.view.inverse_reading_order)
+    end
 
     -- Decoupled navigation logic
     local function navigateTo(save_loc)
@@ -1060,14 +1101,21 @@ function ReaderSearch:gotoResultsItem(start_index, save_current_location)
             icon_width = icon_size,
             icon_height = icon_size,
             enabled_func = function()
-                return current_index > 1
+                local left_index = getNavigationIndexes()
+                return left_index >= 1 and left_index <= max_items
             end,
             key_bindings = has_modifier and { modifier, direction_left } or nil,
             callback = function()
-                updateInPlace(current_index - 1)
+                local left_index = getNavigationIndexes()
+                if left_index >= 1 and left_index <= max_items then
+                    updateInPlace(left_index)
+                end
             end,
             hold_callback = function()
-                updateInPlace(1)
+                local _, _, left_hold_index = getNavigationIndexes()
+                if left_hold_index >= 1 and left_hold_index <= max_items then
+                    updateInPlace(left_hold_index)
+                end
             end,
         },
         {
@@ -1088,14 +1136,21 @@ function ReaderSearch:gotoResultsItem(start_index, save_current_location)
             icon_width = icon_size,
             icon_height = icon_size,
             enabled_func = function()
-                return current_index < max_items
+                local _, right_index = getNavigationIndexes()
+                return right_index >= 1 and right_index <= max_items
             end,
             key_bindings = has_keys and { modifier, direction_right } or nil,
             callback = function()
-                updateInPlace(current_index + 1)
+                local _, right_index = getNavigationIndexes()
+                if right_index >= 1 and right_index <= max_items then
+                    updateInPlace(right_index)
+                end
             end,
             hold_callback = function()
-                updateInPlace(max_items)
+                local _, _, _, right_hold_index = getNavigationIndexes()
+                if right_hold_index >= 1 and right_hold_index <= max_items then
+                    updateInPlace(right_hold_index)
+                end
             end,
         },
         {

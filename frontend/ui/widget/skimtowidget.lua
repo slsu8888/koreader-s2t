@@ -79,8 +79,9 @@ function SkimToWidget:init()
     self.curr_page = self.ui:getCurrentPage()
     self.page_count = self.ui.document:getPageCount()
 
-    -- Determine if we need to invert the button functionality and labels
-    local invert_buttons = self.ui.view:shouldInvertBiDiLayoutMirroring()
+    -- Keep the skim UI in step with the footer: its progress bar and navigation
+    -- controls must follow the document's page progression.
+    local invert_buttons = self.ui.view:shouldInvertPageProgression()
 
     self.progress_bar = ProgressWidget:new{
         width = inner_width,

@@ -966,13 +966,20 @@ function ReaderHighlight:clear(clear_id)
         self.view.highlight.temp = {}
     else
         self.ui.document:clearSelection()
+        -- For vertical-rl rolling mode the Lua-side highlight may have been
+        -- populated; clear it unconditionally to avoid stale boxes.
+        if next(self.view.highlight.temp) ~= nil then
+            self.view.highlight.temp = {}
+        end
     end
     if self.restore_page_mode_func then
         self.restore_page_mode_func()
         self.restore_page_mode_func = nil
     end
+    self.holdpan_vertical_page_jump = nil
     self.is_word_selection = false
     self.selected_text_start_xpointer = nil
+    self.selected_text_start_word_end_xpointer = nil
     if self.hold_pos then
         self.hold_pos = nil
         self.selected_text = nil
@@ -1799,11 +1806,22 @@ function ReaderHighlight:onHold(arg, ges)
             end
         end
 
+        local is_vertical = self.ui.document.isVerticalAtPosition
+            and self.ui.document:isVerticalAtPosition(self.hold_pos)
         if self.ui.paging then
             self.view.highlight.temp[self.hold_pos.page] = self.selected_text.sboxes
             -- Unfortunately, getWordFromPosition() may not return good coordinates,
             -- so refresh the whole page
             UIManager:setDirty(self.dialog, "ui")
+        elseif is_vertical and self.ui.rolling and self.selected_text.sboxes and #self.selected_text.sboxes > 0 then
+            -- Vertical-rl: native crengine selection draws scattered per-word boxes.
+            -- Use Lua-side invert boxes (same as onHoldPan) for a cleaner appearance.
+            -- docToWindowPoint and drawPageTo now use the same clip.right anchor, so
+            -- sboxes from getWordFromPosition are already at the correct screen position.
+            self.ui.document:clearSelection()
+            local sboxes = self.selected_text.sboxes
+            self.view.highlight.temp[self.hold_pos.page] = sboxes
+            UIManager:setDirty(self.dialog, "ui", Geom.boundingBox(sboxes))
         else
             -- With crengine, getWordFromPosition() does return good coordinates.
             UIManager:setDirty(self.dialog, "ui", Geom.boundingBox(self.selected_text.sboxes))
@@ -1814,6 +1832,7 @@ function ReaderHighlight:onHold(arg, ges)
             -- a marker when back from across-pages text selection, which
             -- is handled in onHoldPan()
             self.selected_text_start_xpointer = word.pos0
+            self.selected_text_start_word_end_xpointer = word.pos1
         end
         return true
     end
@@ -1854,6 +1873,8 @@ function ReaderHighlight:onHoldPan(_, ges)
     logger.dbg("holdpan position in page", self.holdpan_pos)
     local corner_scroll = self.allow_corner_scroll and not is_keyselection
 
+    local is_vertical = self.ui.document.isVerticalAtPosition
+        and self.ui.document:isVerticalAtPosition(self.holdpan_pos)
     if self.ui.rolling and corner_scroll and self.selected_text_start_xpointer then
         -- With CreDocuments, allow text selection across multiple pages
         -- by (temporarily) switching to scroll mode when panning to the
@@ -1863,7 +1884,44 @@ function ReaderHighlight:onHoldPan(_, ges)
             mirrored_reading = not mirrored_reading
         end
         local is_in_prev_page_corner, is_in_next_page_corner
-        if mirrored_reading then
+        if is_vertical then
+            -- Vertical-rl: within a column text flows top-down; across
+            -- columns it flows right-to-left.  Page start = top-right,
+            -- page end = bottom-left.  Map page-switch corners to the
+            -- direction the user is reaching past the page boundary:
+            --   bottom-left → next page (past the page-end direction)
+            --   top-right   → previous page (back toward the page-start)
+            -- Use the raw screen-space `ges.pos` rather than
+            -- `self.holdpan_pos`: the latter has been through
+            -- screenToPageTransform, which in vertical-rl swaps axes
+            -- (pos.x ≈ screen_y, pos.y ≈ page_right − screen_x), so
+            -- comparing against screen_w / screen_h would mix dimensions
+            -- and (per measurement on PW2 758×1024) make the prev-page
+            -- condition unsatisfiable.
+            --
+            -- Trigger zone: the L-shaped margin region outside the text
+            -- rendering area, covering 80% of the no-text strips in the
+            -- relevant quadrant.  A flat 1/8-screen box overlaps the
+            -- leftmost / rightmost columns and the first / last lines,
+            -- hijacking selection drags that ride along a column edge.
+            -- Constrain to the outer margins; leave the 20% nearest the
+            -- opposite-direction corner as a neutral band so a drag toward
+            -- (say) the bottom-right doesn't accidentally also satisfy the
+            -- next-page predicate.
+            local doc_margins = self.ui.document:getPageMargins()
+            local header_h = self.ui.document.getHeaderHeight
+                and self.ui.document:getHeaderHeight() or 0
+            local text_left   = doc_margins["left"]
+            local text_right  = self.screen_w - doc_margins["right"]
+            local text_top    = doc_margins["top"] + header_h
+            local text_bottom = self.screen_h - doc_margins["bottom"]
+            is_in_next_page_corner =
+                   (ges.pos.y > text_bottom and ges.pos.x < self.screen_w * 7/10)
+                or (ges.pos.x < text_left   and ges.pos.y > self.screen_h * 3/10)
+            is_in_prev_page_corner =
+                   (ges.pos.y < text_top    and ges.pos.x > self.screen_w * 3/10)
+                or (ges.pos.x > text_right  and ges.pos.y < self.screen_h * 7/10)
+        elseif mirrored_reading then
             -- Note: this might not be really usable, as crengine native selection
             -- is not adapted to RTL text
             -- top right corner
@@ -1896,6 +1954,38 @@ function ReaderHighlight:onHoldPan(_, ges)
             end
             self.was_in_some_corner = true
             if self.ui.document:getVisiblePageCount() == 1 then -- single page mode
+                if is_vertical or self.holdpan_vertical_page_jump then
+                    -- Keep discrete jumps through mixed-mode pages too, so a
+                    -- later scroll-mode switch cannot replace the initial restore.
+                    -- Vertical-rl: SCROLL view mode is not properly rendered
+                    -- in crengine (DrawDocument in DVM_SCROLL stacks erm_final
+                    -- blocks vertically as if horizontal text, so columns end
+                    -- up running TOP-DOWN on screen instead of right-to-left,
+                    -- and even after _gotoPos(currentPos + screen_w/3) the
+                    -- displayed page index does not change — the user sees
+                    -- the same content and concludes the corner-scroll did
+                    -- nothing).  Replace the SCROLL trick with a discrete
+                    -- _gotoPage jump; the multi-page selection extension is
+                    -- then handled in the section below by overriding pos0
+                    -- with selected_text_start_xpointer (the original press
+                    -- xpointer is off-screen after the jump but stays as the
+                    -- selection anchor).
+                    local cur_page = self.ui.document:getCurrentPage(true)
+                    if not self.restore_page_mode_func then
+                        local restore_page_mode_xpointer = self.ui.document:getXPointer()
+                        self.restore_page_mode_func = function()
+                            self.ui.rolling:onGotoXPointer(restore_page_mode_xpointer, self.selected_text_start_xpointer)
+                        end
+                    end
+                    self.holdpan_vertical_page_jump = true
+                    if is_in_next_page_corner then
+                        self.ui.rolling:_gotoPage(cur_page + 1, true, true)
+                    else
+                        self.ui.rolling:_gotoPage(cur_page - 1, true, true)
+                    end
+                    UIManager:setDirty(self.dialog, "ui")
+                    return true
+                end
                 -- We'll adjust hold_pos.y after the mode switch and the scroll
                 -- so it's accurate in the new screen coordinates
                 local orig_y = self.ui.document:getScreenPositionFromXPointer(self.selected_text_start_xpointer)
@@ -1962,8 +2052,15 @@ function ReaderHighlight:onHoldPan(_, ges)
         end
     end
 
-    local old_text = self.selected_text and self.selected_text.text
-    self.selected_text = self.ui.document:getTextFromPositions(self.hold_pos, self.holdpan_pos)
+    local old_selection = self.selected_text
+    local old_text = old_selection and old_selection.text
+    -- For vertical-rl rolling documents, native crengine selection draws
+    -- per-word boxes (scattered) rather than column-spanning boxes.
+    -- Keep Lua drawing across mixed-mode page jumps so the reanchored range
+    -- replaces both the stale Lua boxes and the native current-page selection.
+    local use_lua_highlight = (is_vertical or self.holdpan_vertical_page_jump) and self.ui.rolling
+    self.selected_text = self.ui.document:getTextFromPositions(self.hold_pos, self.holdpan_pos,
+        use_lua_highlight)
     self.is_word_selection = false
 
     if self.selected_text and self.selected_text.pos0 then
@@ -1977,6 +2074,48 @@ function ReaderHighlight:onHoldPan(_, ges)
             -- and spans quite some height, the marker could point away
             -- from the start position)
             self.selected_text_start_xpointer = self.selected_text.pos0
+            self.selected_text_start_word_end_xpointer = self.selected_text.pos1
+        end
+    end
+
+    -- Vertical-rl multi-page corner-scroll: after a discrete _gotoPage jump
+    -- (see the single-page branch above), the original press's hold_pos no
+    -- longer maps to its source xpointer — it was on the now-invisible
+    -- previous page.  The getTextFromPositions call above therefore returned
+    -- a range bounded by current-page positions only, losing the multi-page
+    -- extent.  Re-anchor the selection start with the original press
+    -- xpointer (still tracked in self.selected_text_start_xpointer) and
+    -- recompute text + sboxes from that anchor to the finger end.  We must
+    -- resolve the finger end independently: getTextFromPositions() orders its
+    -- two results, so its pos1 may belong to the stale hold_pos rather than to
+    -- the current finger position.  Using that ordered pos1 made it impossible
+    -- to shorten the selection beyond that stale position on the new page.
+    if self.holdpan_vertical_page_jump and self.ui.rolling
+            and self.selected_text_start_xpointer then
+        local sx = self.selected_text_start_xpointer
+        local finger_word = self.ui.document:getWordFromPosition(self.holdpan_pos, true)
+        if finger_word and finger_word.pos0 and finger_word.pos1 then
+            local pos0, pos1
+            local order = self.ui.document:compareXPointers(sx, finger_word.pos1)
+            if order == 1 then
+                -- The finger is after the initial word in document order.
+                pos0, pos1 = sx, finger_word.pos1
+            elseif order then
+                -- The finger is before the initial word.  Keep the complete
+                -- initial word selected just as an ordinary drag does.
+                pos0 = finger_word.pos0
+                pos1 = self.selected_text_start_word_end_xpointer or sx
+            end
+            if pos0 and pos1 then
+                self.selected_text = self.selected_text or {}
+                self.selected_text.pos0 = pos0
+                self.selected_text.pos1 = pos1
+                self.selected_text.text  = self.ui.document:getTextFromXPointers(pos0, pos1, true)
+                self.selected_text.sboxes = self.ui.document:getScreenBoxesFromPositions(pos0, pos1, true)
+            end
+        elseif old_selection then
+            -- Keep the last valid cross-page range while crossing whitespace.
+            self.selected_text = old_selection
         end
     end
 
@@ -1988,6 +2127,14 @@ function ReaderHighlight:onHoldPan(_, ges)
     logger.dbg("selected text:", self.selected_text)
     if self.ui.paging and self.selected_text then
         self.view.highlight.temp[self.hold_pos.page] = self.selected_text.sboxes
+    elseif use_lua_highlight and self.selected_text then
+        -- Clear the native crengine word selection from onHold so it does not
+        -- show through the Lua column boxes.
+        self.ui.document:clearSelection()
+        -- docToWindowPoint and drawPageTo now use the same clip.right anchor, so
+        -- sboxes are already at the correct screen position — no shift needed.
+        local sboxes = self.selected_text.sboxes
+        self.view.highlight.temp[self.hold_pos.page] = sboxes
     end
     -- Ensure indicator overlay does not restore stale background over updated highlights.
     if self.ui.keyselection:isActive() then

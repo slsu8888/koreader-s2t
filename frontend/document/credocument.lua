@@ -295,13 +295,26 @@ function CreDocument:setupDefaultView()
     end
 end
 
+function CreDocument:setEffectiveFile(path)
+    self._effective_file = path
+end
+
+function CreDocument:getEffectiveFile()
+    return self._effective_file or self.file
+end
+
 function CreDocument:loadDocument(full_document)
     if not self._loaded then
         local only_metadata = full_document == false
-        logger.dbg("CreDocument: loading document...")
-        if self._document:loadDocument(self.file, only_metadata) then
+        local effective_file = self:getEffectiveFile()
+        logger.dbg("CreDocument: loading document...", effective_file)
+        if self._document:loadDocument(effective_file, only_metadata) then
             self._loaded = true
             logger.dbg("CreDocument: loading done.")
+        elseif effective_file ~= self.file and self._document:loadDocument(self.file, only_metadata) then
+            logger.warn("CreDocument: failed to load converted file, falling back to original:", self.file)
+            self._effective_file = nil
+            self._loaded = true
         else
             logger.dbg("CreDocument: loading failed.")
         end
@@ -947,22 +960,38 @@ function CreDocument:getScreenPositionFromXPointer(xp)
     local doc_margins = self:getPageMargins()
     local doc_y, doc_x = self:getPosFromXPointer(xp)
     local top_y = self:getCurrentPos()
-    local screen_y = doc_y - top_y
-    local screen_x = doc_x + doc_margins["left"]
-    if self._view_mode == self.PAGE_VIEW_MODE then
-        if self:getVisiblePageCount() > 1 then
-            -- Correct coordinates if on the 2nd page in 2-pages mode
-            -- getPageStartY() and getPageOffsetX() expects internal page numbers
-            local next_page = self:getCurrentPage(true) + 1
-            if next_page <= self:getPageCount(true) then
-                local next_top_y = self._document:getPageStartY(next_page)
-                if doc_y >= next_top_y then
-                    screen_y = doc_y - next_top_y
-                    screen_x = screen_x + self._document:getPageOffsetX(next_page)
-                end
+    local screen_y, screen_x
+    if self._document.isVerticalPosition and self._document:isVerticalPosition(doc_y) then
+        -- Use the same right-edge anchor as native drawing and selection.
+        screen_x, screen_y = self._document:docToScreenPoint(doc_y, doc_x)
+        if not screen_x then
+            -- Off-screen: return doc-derived fallback so callers can still
+            -- check direction/visibility.
+            local page_right = CanvasContext:getWidth() - doc_margins["right"]
+            screen_x = page_right - (doc_y - top_y)
+            screen_y = doc_x
+            if self._view_mode == self.PAGE_VIEW_MODE then
+                screen_y = screen_y + doc_margins["top"] + self:getHeaderHeight()
             end
         end
-        screen_y = screen_y + doc_margins["top"] + self:getHeaderHeight()
+    else
+        screen_y = doc_y - top_y
+        screen_x = doc_x + doc_margins["left"]
+        if self._view_mode == self.PAGE_VIEW_MODE then
+            if self:getVisiblePageCount() > 1 then
+                -- Correct coordinates if on the 2nd page in 2-pages mode
+                -- getPageStartY() and getPageOffsetX() expects internal page numbers
+                local next_page = self:getCurrentPage(true) + 1
+                if next_page <= self:getPageCount(true) then
+                    local next_top_y = self._document:getPageStartY(next_page)
+                    if doc_y >= next_top_y then
+                        screen_y = doc_y - next_top_y
+                        screen_x = screen_x + self._document:getPageOffsetX(next_page)
+                    end
+                end
+            end
+            screen_y = screen_y + doc_margins["top"] + self:getHeaderHeight()
+        end
     end
     -- Just as getPosFromXPointer() does, we return y first and x second,
     -- as callers most often just need the y
@@ -1526,6 +1555,33 @@ function CreDocument:isBuiltDomStale()
     return self._document:isBuiltDomStale()
 end
 
+-- Document-wide query for page progression, not selection/drawing geometry.
+function CreDocument:hasVerticalContent()
+    return self._document.hasVerticalContent and self._document:hasVerticalContent() or false
+end
+
+function CreDocument:isVerticalText()
+    return self:hasVerticalContent() -- compatibility with older consumers
+end
+
+function CreDocument:getPageWritingMode(page)
+    if self._document.getPageWritingMode then
+        return self._document:getPageWritingMode(page)
+    end
+    return "horizontal-tb"
+end
+
+function CreDocument:isVerticalPage(page)
+    return self:getPageWritingMode(page) == "vertical-rl"
+end
+
+function CreDocument:isVerticalAtPosition(pos)
+    if self._document.isVerticalAtScreenPoint and pos then
+        return self._document:isVerticalAtScreenPoint(pos.x, pos.y)
+    end
+    return false
+end
+
 function CreDocument:hasCacheFile()
     return self._document:hasCacheFile()
 end
@@ -1935,6 +1991,7 @@ function CreDocument:setupCallCache()
             -- data that we'd rather not cache, are called with many different args,
             -- or we'd rather have up to date crengine state)
             elseif name == "getCurrentPage" then no_wrap = true
+            elseif name == "getPageWritingMode" then no_wrap = true -- nil means the current page
             elseif name == "getCurrentPos" then no_wrap = true
             elseif name == "getVisiblePageCount" then no_wrap = true
             elseif name == "getVisiblePageNumberCount" then no_wrap = true

@@ -17,8 +17,41 @@ local ReaderTypeset = WidgetContainer:extend{
     -- @translators This is style in the sense meant by CSS (cascading style sheets), relating to the layout and presentation of the document. See <https://en.wikipedia.org/wiki/CSS> for more information.
     css_menu_title = C_("CSS", "Style"),
     css = nil,
+    reading_direction = "original",
     unscaled_margins = nil,
 }
+
+-- Override writing-mode across document flow containers so books with class-scoped
+-- writing-mode rules (e.g., .vrtl / .hltr) switch cleanly between horizontal and vertical.
+local HORIZONTAL_READING_CSS = [[
+html, body, div, section, article, main, header, footer, aside, nav,
+p, h1, h2, h3, h4, h5, h6, blockquote, ul, ol, li, dl, dt, dd,
+figure, figcaption, pre, table, tr, td, th {
+    writing-mode: horizontal-tb !important;
+    -epub-writing-mode: horizontal-tb !important;
+    -webkit-writing-mode: horizontal-tb !important;
+}
+]]
+
+-- Apply vertical layout in CRengine instead of rotating the screen, so the
+-- renderer can use vertical metrics, vert/vrt2 substitutions and ruby layout.
+local VERTICAL_READING_CSS = [[
+html, body, div, section, article, main, header, footer, aside, nav,
+p, h1, h2, h3, h4, h5, h6, blockquote, ul, ol, li, dl, dt, dd,
+figure, figcaption, pre, table, tr, td, th {
+    writing-mode: vertical-rl !important;
+    -epub-writing-mode: vertical-rl !important;
+    -webkit-writing-mode: vertical-rl !important;
+    text-orientation: mixed !important;
+}
+]]
+
+local function normalizeReadingDirection(value)
+    if value == "horizontal" or value == "vertical" or value == "original" then
+        return value
+    end
+    return "original"
+end
 
 function ReaderTypeset:init()
     self.ui.menu:registerToMainMenu(self)
@@ -36,7 +69,14 @@ function ReaderTypeset:onReadSettings(config)
     if not self.css then
         self.css = self.ui.document.default_css
     end
-    local tweaks_css = self.ui.styletweak:getCssText()
+    if config:has("reading_direction") then
+        self.reading_direction = normalizeReadingDirection(config:readSetting("reading_direction"))
+    elseif config:isTrue("vertical_reading") then
+        self.reading_direction = "vertical"
+    else
+        self.reading_direction = normalizeReadingDirection(G_reader_settings:readSetting("reading_direction"))
+    end
+    local tweaks_css = self:getAppendedStyleSheet()
     self.ui.document:setStyleSheet(self.css, tweaks_css)
 
     -- default to enable embedded fonts
@@ -110,6 +150,121 @@ end
 
 function ReaderTypeset:onSaveSettings()
     self.ui.doc_settings:saveSetting("css", self.css)
+end
+
+function ReaderTypeset:getAppendedStyleSheet()
+    local tweaks_css = self.ui.styletweak:getCssText() or ""
+    if self.reading_direction == "vertical" then
+        return tweaks_css .. "\n" .. VERTICAL_READING_CSS
+    elseif self.reading_direction == "horizontal" then
+        return tweaks_css .. "\n" .. HORIZONTAL_READING_CSS
+    end
+    return tweaks_css
+end
+
+function ReaderTypeset:getReadingDirection()
+    return self.reading_direction or "original"
+end
+
+function ReaderTypeset:onSetReadingDirection(direction)
+    direction = normalizeReadingDirection(direction)
+    if direction == self.reading_direction then
+        return true
+    end
+    self.reading_direction = direction
+    if direction == "original" then
+        self.ui.doc_settings:delSetting("reading_direction")
+    else
+        self.ui.doc_settings:saveSetting("reading_direction", direction)
+    end
+    -- Clean up legacy boolean key from older builds
+    self.ui.doc_settings:delSetting("vertical_reading")
+    -- Reset direction overrides so page turns and progress bar follow the newly
+    -- selected reading direction (and re-run OPF auto-detection for "original").
+    self.ui.doc_settings:delSetting("page_direction_user_override")
+    self.ui.doc_settings:delSetting("inverse_reading_order")
+    self.ui.doc_settings:delSetting("direction_auto_detected")
+    self.ui.doc_settings:delSetting("direction_auto_detected_version")
+    if self.ui.view then
+        self.ui.view.inverse_reading_order_forced = true
+    end
+
+    local after_open_callback
+    if direction == "vertical" then
+        after_open_callback = function()
+            Notification:notify(_("Reading direction: Vertical (right to left)."))
+        end
+    elseif direction == "horizontal" then
+        after_open_callback = function()
+            Notification:notify(_("Reading direction: Horizontal (left to right)."))
+        end
+    else
+        after_open_callback = function()
+            Notification:notify(_("Reading direction: Original (EPUB default)."))
+        end
+    end
+    self.ui:reloadDocument(nil, nil, after_open_callback)
+    return true
+end
+
+function ReaderTypeset:onToggleVerticalReading(toggle)
+    if toggle == nil then
+        toggle = self.reading_direction ~= "vertical"
+    end
+    return self:onSetReadingDirection(toggle and "vertical" or "original")
+end
+
+function ReaderTypeset:makeDefaultReadingDirection(direction, label, touchmenu_instance)
+    UIManager:show(ConfirmBox:new{
+        text = T(_("Set default reading direction to %1?"), label),
+        ok_callback = function()
+            if direction == "original" then
+                G_reader_settings:delSetting("reading_direction")
+            else
+                G_reader_settings:saveSetting("reading_direction", direction)
+            end
+            if touchmenu_instance then touchmenu_instance:updateItems() end
+        end,
+    })
+end
+
+function ReaderTypeset:genReadingDirectionMenu()
+    local items = {
+        {
+            id = "original",
+            text = _("Original (EPUB default)"),
+            help_text = _("Follow the writing mode and page progression defined in the original EPUB file."),
+        },
+        {
+            id = "horizontal",
+            text = _("Horizontal (left to right)"),
+            help_text = _("Display text horizontally and turn pages from left to right."),
+        },
+        {
+            id = "vertical",
+            text = _("Vertical (right to left)"),
+            help_text = _("Display text vertically in columns from right to left and turn pages from right to left."),
+        },
+    }
+    local sub_table = {}
+    for _, item in ipairs(items) do
+        table.insert(sub_table, {
+            text = item.text,
+            help_text = item.help_text,
+            radio = true,
+            checked_func = function()
+                return self:getReadingDirection() == item.id
+            end,
+            callback = function(touchmenu_instance)
+                self:onSetReadingDirection(item.id)
+                if touchmenu_instance then touchmenu_instance:updateItems() end
+            end,
+            hold_callback = function(touchmenu_instance)
+                self:makeDefaultReadingDirection(item.id, item.text, touchmenu_instance)
+            end,
+        })
+    end
+    return sub_table
 end
 
 function ReaderTypeset:onToggleEmbeddedStyleSheet(toggle)
@@ -350,7 +505,7 @@ This stylesheet is to be used only with FB2 and FB3 documents, which are not cla
 end
 
 function ReaderTypeset:onApplyStyleSheet()
-    local tweaks_css = self.ui.styletweak:getCssText()
+    local tweaks_css = self:getAppendedStyleSheet()
     self.ui.document:setStyleSheet(self.css, tweaks_css)
     self.ui:handleEvent(Event:new("UpdatePos"))
     return true
@@ -359,7 +514,7 @@ end
 function ReaderTypeset:setStyleSheet(new_css)
     if new_css ~= self.css then
         self.css = new_css
-        local tweaks_css = self.ui.styletweak:getCssText()
+        local tweaks_css = self:getAppendedStyleSheet()
         self.ui.document:setStyleSheet(new_css, tweaks_css)
         self.ui:handleEvent(Event:new("UpdatePos"))
     end
@@ -452,6 +607,10 @@ function ReaderTypeset:addToMainMenu(menu_items)
     menu_items.set_render_style = {
         text = self.css_menu_title,
         sub_item_table = self:genStyleSheetMenu(),
+    }
+    menu_items.reading_direction = {
+        text = _("Reading direction"),
+        sub_item_table = self:genReadingDirectionMenu(),
     }
 end
 

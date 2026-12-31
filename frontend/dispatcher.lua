@@ -223,6 +223,8 @@ local settingsList = {
     ----
     set_inverse_reading_order = {category="string", event="ToggleReadingOrder", title=_("Invert page turn taps and swipes"), reader=true, condition=Device:isTouchDevice(), args={true, false}, toggle={_("on"), _("off")}},
     toggle_inverse_reading_order = {category="none", event="ToggleReadingOrder", title=_("Toggle page turn direction"), reader=true, condition=Device:isTouchDevice()},
+    set_reading_direction = {category="string", event="SetReadingDirection", title=_("Set reading direction"), reader=true, rolling=true, args={"original", "horizontal", "vertical"}, toggle={_("original"), _("horizontal"), _("vertical")}},
+    set_chinese_script = {category="string", event="SetChineseScript", title=_("Set Chinese script"), reader=true, rolling=true, args={"original", "traditional", "simplified"}, toggle={_("original"), _("traditional"), _("simplified")}},
     set_invert_ui_layout = {category="string", event="ToggleUILayoutMiroring", title=_("Invert document-related dialogs"), reader=true, args={true, false}, toggle={_("on"), _("off")}},
     toggle_page_change_animation = {category="none", event="TogglePageChangeAnimation", title=_("Toggle page turn animations"), reader=true, condition=Device:canDoSwipeAnimation()},
     toggle_handmade_toc = {category="none", event="ToggleHandmadeToc", title=_("Toggle custom TOC"), reader=true, condition=Device:isTouchDevice() or (Device:hasDPad() and Device:useDPadAsActionKeys())},
@@ -487,6 +489,8 @@ local dispatcher_menu_order = {
     ----
     "set_inverse_reading_order",
     "toggle_inverse_reading_order",
+    "set_reading_direction",
+    "set_chinese_script",
     "set_invert_ui_layout",
     "toggle_page_change_animation",
     "toggle_handmade_toc",

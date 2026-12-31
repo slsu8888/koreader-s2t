@@ -30,6 +30,7 @@ local ReaderActivityIndicator = require("apps/reader/modules/readeractivityindic
 local ReaderAnnotation = require("apps/reader/modules/readerannotation")
 local ReaderBack = require("apps/reader/modules/readerback")
 local ReaderBookmark = require("apps/reader/modules/readerbookmark")
+local ReaderChinese = require("apps/reader/modules/readerchinese")
 local ReaderConfig = require("apps/reader/modules/readerconfig")
 local ReaderCoptListener = require("apps/reader/modules/readercoptlistener")
 local ReaderCropping = require("apps/reader/modules/readercropping")
@@ -57,6 +58,7 @@ local ReaderToc = require("apps/reader/modules/readertoc")
 local ReaderTypeset = require("apps/reader/modules/readertypeset")
 local ReaderTypography = require("apps/reader/modules/readertypography")
 local ReaderUserHyph = require("apps/reader/modules/readeruserhyph")
+local ReaderAutoDirection = require("apps/reader/modules/reader_auto_direction")
 local ReaderView = require("apps/reader/modules/readerview")
 local ReaderWikipedia = require("apps/reader/modules/readerwikipedia")
 local ReaderZooming = require("apps/reader/modules/readerzooming")
@@ -359,6 +361,13 @@ function ReaderUI:init()
             view = self.view,
             ui = self
         })
+        -- Traditional <-> Simplified Chinese script conversion controller
+        self:registerModule("chinese", ReaderChinese:new{
+            dialog = self.dialog,
+            view = self.view,
+            ui = self,
+            document = self.document,
+        })
         -- font menu
         self:registerModule("font", ReaderFont:new{
             configurable = self.document.configurable,
@@ -458,6 +467,13 @@ function ReaderUI:init()
         document = self.document,
         view = self.view,
         ui = self,
+    })
+    -- Auto-detect RTL/LTR from document metadata (EPUB OPF / CBZ ComicInfo.xml).
+    -- Registered last so ReaderView's onReadSettings runs first.
+    self:registerModule("auto_direction", ReaderAutoDirection:new{
+        view = self.view,
+        ui = self,
+        document = self.document,
     })
 
     -- koreader plugins

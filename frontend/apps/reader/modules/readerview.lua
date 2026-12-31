@@ -40,6 +40,7 @@ local ReaderView = OverlapGroup:extend{
     note_mark_line_w = 3, -- side line thickness
     note_mark_sign = nil,
     note_mark_pos_x1 = nil, -- page 1
+    note_mark_pos_y1 = nil, -- vertical-rl: Y in bottom margin (X taken per-rect)
     note_mark_pos_x2 = nil, -- page 2 in two-page mode
     -- PDF/DjVu continuous paging
     page_scroll = nil,
@@ -79,6 +80,9 @@ local ReaderView = OverlapGroup:extend{
 }
 
 function ReaderView:init()
+    -- Layout the UI starts from, before any widget (page browser, book map, TOC) inverts Bidi.
+    -- Content direction is derived from this, so a later inversion cannot flip it.
+    self.ui_mirrored_base = BD.mirroredUILayout()
     self.view_modules = {}
 
     self.state = {
@@ -673,6 +677,8 @@ function ReaderView:drawHighlightRect(bb, _x, _y, rect, drawer, color, draw_note
         end
     end
     local is_gray = not color or Blitbuffer.isColor8(color)
+    local is_vertical = self.document and self.document.isVerticalAtPosition
+        and self.document:isVerticalAtPosition({x = rect.x + rect.w / 2, y = rect.y + rect.h / 2})
     if drawer == "lighten" then
         local lighten_factor = self.highlight.temp and next(self.highlight.temp)
             and (G_reader_settings:readSetting("highlight_selection_lighten_factor") or 0.2) or self.highlight.lighten_factor
@@ -697,23 +703,43 @@ function ReaderView:drawHighlightRect(bb, _x, _y, rect, drawer, color, draw_note
         if is_gray then
             color = Blitbuffer.COLOR_GRAY_4
         end
-        if Blitbuffer.isColor8(color) then
-            bb:paintRect(x, y + h - 1, w, Size.line.thick, color)
+        if is_vertical then
+            -- In vertical-rl, draw a bousen (sideline) on the right edge of the column
+            -- (the "before" / annotation side), running the full selection height.
+            if Blitbuffer.isColor8(color) then
+                bb:paintRect(x + w - Size.line.thick, y, Size.line.thick, h, color)
+            else
+                bb:paintRectRGB32(x + w - Size.line.thick, y, Size.line.thick, h, Screen.night_mode and color:invert() or color)
+            end
         else
-            bb:paintRectRGB32(x, y + h - 1, w, Size.line.thick, Screen.night_mode and color:invert() or color)
+            if Blitbuffer.isColor8(color) then
+                bb:paintRect(x, y + h - 1, w, Size.line.thick, color)
+            else
+                bb:paintRectRGB32(x, y + h - 1, w, Size.line.thick, Screen.night_mode and color:invert() or color)
+            end
         end
     elseif drawer == "strikeout" then
         if is_gray then
             color = Blitbuffer.COLOR_BLACK
         end
-        local line_y = y + math.floor(h / 2) + 1
-        if self.ui.paging then
-            line_y = line_y + 2
-        end
-        if Blitbuffer.isColor8(color) then
-            bb:paintRect(x, line_y, w, Size.line.medium, color)
+        if is_vertical then
+            -- In vertical-rl, draw a vertical strikeout through the column center.
+            local line_x = x + math.floor(w / 2) - math.floor(Size.line.medium / 2)
+            if Blitbuffer.isColor8(color) then
+                bb:paintRect(line_x, y, Size.line.medium, h, color)
+            else
+                bb:paintRectRGB32(line_x, y, Size.line.medium, h, Screen.night_mode and color:invert() or color)
+            end
         else
-            bb:paintRectRGB32(x, line_y, w, Size.line.medium, Screen.night_mode and color:invert() or color)
+            local line_y = y + math.floor(h / 2) + 1
+            if self.ui.paging then
+                line_y = line_y + 2
+            end
+            if Blitbuffer.isColor8(color) then
+                bb:paintRect(x, line_y, w, Size.line.medium, color)
+            else
+                bb:paintRectRGB32(x, line_y, w, Size.line.medium, Screen.night_mode and color:invert() or color)
+            end
         end
     elseif drawer == "invert" then
         bb:invertRect(x, y, w, h)
@@ -723,6 +749,22 @@ function ReaderView:drawHighlightRect(bb, _x, _y, rect, drawer, color, draw_note
             -- With most annotation styles, we'd risk making this invisible if we used the same color,
             -- so, always draw this in black.
             bb:paintRect(x, y + h - 1, w, Size.line.medium, Blitbuffer.COLOR_BLACK)
+        elseif self.ui.rolling and is_vertical then
+            -- Fork: vertical-rl uses a horizontal mark in the bottom margin,
+            -- aligned X-wise with the column the highlight covers.  Bottom
+            -- placement is the analog of the horizontal-text right margin
+            -- (the "trailing edge" of the line/column).
+            local pos_x = rect.x
+            local pos_y = self.note_mark_pos_y1
+            if self.highlight.note_mark == "sideline" then
+                if Blitbuffer.isColor8(color) then
+                    bb:paintRect(pos_x, pos_y, rect.w, self.note_mark_line_w, color)
+                else
+                    bb:paintRectRGB32(pos_x, pos_y, rect.w, self.note_mark_line_w, Screen.night_mode and color:invert() or color)
+                end
+            elseif self.highlight.note_mark == "sidemark" then
+                self.note_mark_sign:paintTo(bb, pos_x, pos_y)
+            end
         else
             local note_mark_pos_x
             if self.ui.paging or
@@ -996,9 +1038,9 @@ function ReaderView:onReadSettings(config)
     else
         self.invert_ui_layout = G_reader_settings:isTrue("invert_ui_layout")
     end
-    if self.invert_ui_layout then
-        self.footer:invertProgressBar(true)
-    end
+    -- Progress bar direction: handled by the single syncProgressBarDirection()
+    -- helper (mirrored UI / RTL reading order / vertical-rl).
+    self:syncProgressBarDirection()
     self.page_overlap_enable = config:isTrue("show_overlap_enable") or G_reader_settings:isTrue("page_overlap_enable") or G_defaults:readSetting("DSHOWOVERLAP")
     self.page_overlap_style = config:readSetting("page_overlap_style") or G_reader_settings:readSetting("page_overlap_style") or "dim"
     self.page_gap.height = Screen:scaleBySize(config:readSetting("kopt_page_gap_height")
@@ -1010,13 +1052,55 @@ function ReaderView:shouldInvertBiDiLayoutMirroring()
     return self.invert_ui_layout
 end
 
+-- Inversion relative to UI mirroring, as expected by the footer, skim dialog,
+-- thumbnail grid, and book map. The manual layout setting reverses the result.
+function ReaderView:shouldInvertPageProgression()
+    local invert = not not self.inverse_reading_order
+    local reading_dir = self.ui.typeset and self.ui.typeset.reading_direction or "original"
+    local is_vertical = self.document and self.document.hasVerticalContent
+                        and self.document:hasVerticalContent()
+    if not self.ui.doc_settings:isTrue("page_direction_user_override") then
+        if reading_dir == "horizontal" then
+            invert = BD.mirroredUILayout()
+        elseif reading_dir == "vertical" or is_vertical then
+            invert = not BD.mirroredUILayout()
+        end
+    end
+    return invert ~= not not self.invert_ui_layout
+end
+
+--- True when the page content (page order, the page browser rows) should be laid out mirrored.
+--- Same rules as :shouldInvertPageProgression(), but evaluated against the UI layout captured at
+--- init, so a widget that inverted Bidi on top (Book map, TOC) cannot change the answer, and an
+--- explicit page-direction override wins over the vertical auto-detection.
+function ReaderView:contentMirrored()
+    local invert = not not self.inverse_reading_order
+    local reading_dir = self.ui.typeset and self.ui.typeset.reading_direction or "original"
+    local is_vertical = self.document and self.document.hasVerticalContent
+                        and self.document:hasVerticalContent()
+    if not self.ui.doc_settings:isTrue("page_direction_user_override") then
+        if reading_dir == "horizontal" then
+            invert = self.ui_mirrored_base
+        elseif reading_dir == "vertical" or is_vertical then
+            invert = not self.ui_mirrored_base
+        end
+    end
+    local relative = invert ~= not not self.invert_ui_layout
+    return self.ui_mirrored_base ~= relative
+end
+
+function ReaderView:syncProgressBarDirection()
+    if not self.footer then return end
+    self.footer:invertProgressBar(self:shouldInvertPageProgression())
+end
+
 function ReaderView:onToggleUILayoutMiroring(toggle)
     if toggle == nil then
         toggle = not self.invert_ui_layout
     end
     if self.invert_ui_layout ~= toggle then
         self.invert_ui_layout = toggle
-        self.footer:invertProgressBar(self.invert_ui_layout)
+        self:syncProgressBarDirection()
     end
     return true
 end
@@ -1232,7 +1316,13 @@ function ReaderView:onSaveSettings()
     if G_reader_settings:nilOrFalse("lock_rotation") then
         self.document.configurable.rotation_mode = Screen:getRotationMode() -- will be saved by ReaderConfig
     end
-    self.ui.doc_settings:saveSetting("inverse_reading_order", self.inverse_reading_order)
+    -- Don't persist a vertical-rl forced reading order (see ReaderRolling:
+    -- onReaderReady): persisting RTL would stick if the book later renders
+    -- horizontal.  A forced value is re-applied on every open anyway; an explicit
+    -- user toggle clears the forced flag so their choice is saved normally.
+    if not self.inverse_reading_order_forced then
+        self.ui.doc_settings:saveSetting("inverse_reading_order", self.inverse_reading_order)
+    end
     self.ui.doc_settings:saveSetting("invert_ui_layout", self.invert_ui_layout)
     self.ui.doc_settings:saveSetting("show_overlap_enable", self.page_overlap_enable)
     self.ui.doc_settings:saveSetting("page_overlap_style", self.page_overlap_style)
@@ -1352,15 +1442,29 @@ function ReaderView:setupTouchZones()
     (self.ui.rolling or self.ui.paging):setupTouchZones()
 end
 
+function ReaderView:refreshPageTurnInput()
+    local navigator = self.ui.rolling or self.ui.paging
+    navigator:setupTouchZones()
+    navigator:registerKeyEvents()
+end
+
 function ReaderView:onToggleReadingOrder(toggle)
+    -- Unlike inverse_reading_order itself (which is serialized for every
+    -- document), this marker records an actual per-document user decision.
+    -- Automatic metadata detection must never overwrite that decision.
+    self.ui.doc_settings:makeTrue("page_direction_user_override")
+    -- Persist explicit choices even when they match the automatic direction.
+    self.inverse_reading_order_forced = false
     if toggle == nil then
         toggle = not self.inverse_reading_order
     end
     if self.inverse_reading_order ~= toggle then
         self.inverse_reading_order = toggle
-        self:setupTouchZones()
+        self:refreshPageTurnInput()
         local is_rtl = self.inverse_reading_order ~= BD.mirroredUILayout() -- mirrored reading
         Notification:notify(is_rtl and _("RTL page turning.") or _("LTR page turning."))
+        -- Keep progress bar direction in sync with reading order.
+        self:syncProgressBarDirection()
     end
     self.footer:maybeUpdateFooter({ "page_turning_inverted" })
     return true
@@ -1416,6 +1520,16 @@ function ReaderView:getTapZones()
         forward_zone.ratio_x = 1 - forward_zone.ratio_x - forward_zone.ratio_w
         backward_zone.ratio_x = 1 - backward_zone.ratio_x - backward_zone.ratio_w
     end
+    -- Default vertical-rl to RTL even without EPUB progression metadata,
+    -- unless the user explicitly chose horizontal reading or overrode page turns.
+    local reading_dir = self.ui.typeset and self.ui.typeset.reading_direction or "original"
+    if self.ui.rolling and reading_dir ~= "horizontal"
+            and self.document.hasVerticalContent and self.document:hasVerticalContent()
+            and not self.ui.doc_settings:isTrue("page_direction_user_override")
+            and self.inverse_reading_order == BD.mirroredUILayout() then
+        forward_zone.ratio_x = 1 - forward_zone.ratio_x - forward_zone.ratio_w
+        backward_zone.ratio_x = 1 - backward_zone.ratio_x - backward_zone.ratio_w
+    end
     return forward_zone, backward_zone
 end
 
@@ -1443,6 +1557,17 @@ function ReaderView:setupNoteMarkPosition()
         local screen_w = Screen:getWidth()
         local sign_w = is_sidemark and self.note_mark_sign:getWidth() or self.note_mark_line_w
         local sign_gap = Screen:scaleBySize(5) -- to the text (cre) or to the screen edge (pdf)
+        -- Fork: vertical-rl mode places the side mark in the bottom margin
+        -- (analog of the right margin for horizontal-text).  We store Y only;
+        -- the per-rect X (column position) is resolved at draw time.
+        if self.ui.rolling and self.document.hasVerticalContent
+                and self.document:hasVerticalContent() then
+            local doc_margins = self.document:getPageMargins()
+            local sign_h = is_sidemark and self.note_mark_sign:getHeight() or self.note_mark_line_w
+            local screen_h = Screen:getHeight()
+            self.note_mark_pos_y1 = math.min(screen_h - doc_margins["bottom"] + sign_gap,
+                                             screen_h - sign_h)
+        end
         if self.ui.paging then
             if BD.mirroredUILayout() then
                 self.note_mark_pos_x1 = sign_gap

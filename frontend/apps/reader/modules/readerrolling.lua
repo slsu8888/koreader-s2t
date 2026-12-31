@@ -116,10 +116,13 @@ end
 function ReaderRolling:onGesture() end
 
 function ReaderRolling:registerKeyEvents()
+    local inverse = self.view and self.view.inverse_reading_order or false
     local prev_key, next_key = "Left", "Right"
-    if BD.mirroredUILayout() then
+    if BD.mirroredUILayout() ~= inverse then
         next_key, prev_key = prev_key, next_key
     end
+    logger.dbg("ReaderRolling: page-turn arrow keys", "previous", prev_key,
+        "next", next_key, "inverse", inverse)
     if Device:hasDPad() and Device:useDPadAsActionKeys() then
         if G_reader_settings:isTrue("left_right_keys_turn_pages") then
             self.key_events.GotoNextView = { { { "LPgFwd", next_key } }, event = "GotoViewRel", args = 1, }
@@ -344,7 +347,30 @@ function ReaderRolling:onSaveSettings()
 end
 
 function ReaderRolling:onReaderReady()
+    local reading_dir = self.ui.typeset and self.ui.typeset.reading_direction or "original"
+    local has_vertical = self.ui.document.hasVerticalContent and self.ui.document:hasVerticalContent()
+    local user_override = self.ui.doc_settings:isTrue("page_direction_user_override")
+
+    if reading_dir == "horizontal" then
+        if not user_override then
+            self.view.inverse_reading_order = BD.mirroredUILayout()
+            self.view.inverse_reading_order_forced = true
+        end
+    elseif reading_dir == "vertical" or has_vertical then
+        -- For vertical-rl documents the natural page-turn direction is right-to-left
+        -- (first page on the right, subsequent pages to the left), unless the user chose otherwise.
+        -- Always enforce page mode: scroll mode breaks vertical-rl column layout.
+        if not user_override then
+            self.view.inverse_reading_order = not BD.mirroredUILayout()
+            self.view.inverse_reading_order_forced = true
+        end
+        if self.view.view_mode ~= "page" then
+            self.ui:handleEvent(Event:new("SetViewMode", "page"))
+        end
+    end
+    self.view:syncProgressBarDirection()
     self:setupTouchZones()
+    self:registerKeyEvents()
     if self.hide_nonlinear_flows then
         self.ui.document:cacheFlows()
     end
@@ -802,11 +828,22 @@ function ReaderRolling:onGotoXPointer(xp, marker_xp)
         -- where xpointer target is (and remove if after 1s)
         local screen_y, screen_x = self.ui.document:getScreenPositionFromXPointer(marker_xp)
         local doc_margins = self.ui.document:getPageMargins()
-        local marker_h = Screen:scaleBySize(self.configurable.font_size * 1.1 * self.configurable.line_spacing * (1/100))
-        -- Make it 4/5 of left margin wide (and bigger when huge margin)
-        local marker_w = math.floor(math.max(doc_margins["left"] - Screen:scaleBySize(5), doc_margins["left"] * 4/5))
+        local is_vertical = self.ui.document.isVerticalAtPosition
+            and self.ui.document:isVerticalAtPosition({x = screen_x, y = screen_y})
+        local marker_w, marker_h
+        if is_vertical then
+            marker_w = Screen:scaleBySize(self.configurable.font_size * 1.1 * self.configurable.line_spacing * (1/100))
+            marker_h = math.floor(math.max(doc_margins["top"] - Screen:scaleBySize(5), doc_margins["top"] * 4/5))
+        else
+            marker_h = Screen:scaleBySize(self.configurable.font_size * 1.1 * self.configurable.line_spacing * (1/100))
+            -- Make it 4/5 of left margin wide (and bigger when huge margin)
+            marker_w = math.floor(math.max(doc_margins["left"] - Screen:scaleBySize(5), doc_margins["left"] * 4/5))
+        end
 
-        if self.ui.document:getVisiblePageCount() > 1 then -- 2-pages mode
+        if is_vertical then
+            screen_x = screen_x - marker_w  -- screen_x is column right edge; shift left by width
+            screen_y = self.ui.document.getHeaderHeight and self.ui.document:getHeaderHeight() or 0
+        elseif self.ui.document:getVisiblePageCount() > 1 then -- 2-pages mode
             if screen_x < Screen:getWidth() / 2 then -- On left page
                 if BD.mirroredUILayout() then
                     -- In the middle margin, on the right of text
@@ -1935,7 +1972,7 @@ function ReaderRolling:_rerenderInBackground()
             self.ui.document:invalidateCacheFile()
             -- Just doing this seems to work, we can keep the same LVDocView, no need for any
             -- tedious cleanup:
-            self.ui.document._document:loadDocument(self.ui.document.file)
+            self.ui.document._document:loadDocument(self.ui.document:getEffectiveFile())
             self.ui.document._document:renderDocument()
         end
 
