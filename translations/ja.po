@@ -165,6 +165,14 @@ msgid "Chinese script: Simplified Chinese."
 msgstr "中国語簡繁変換：簡体字中国語。"
 
 #: frontend/apps/reader/modules/readerchinese.lua
+msgid "Original document is already in Traditional Chinese."
+msgstr "元のファイルはすでに繁体字中国語です。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
+msgid "Original document is already in Simplified Chinese."
+msgstr "元のファイルはすでに簡体字中国語です。"
+
+#: frontend/apps/reader/modules/readerchinese.lua
 msgid "Taiwan phrases enabled."
 msgstr "台湾慣用語を有効にしました。"
 

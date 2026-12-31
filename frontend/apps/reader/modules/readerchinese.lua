@@ -21,6 +21,8 @@ local T = require("ffi/util").template
 
 local ReaderChinese = WidgetContainer:extend{
     chinese_script = "original",
+    original_script = nil,
+    original_script_detected = false,
     use_taiwan_phrases = true,
     convert_punctuation = true,
 }
@@ -46,6 +48,30 @@ end
 
 function ReaderChinese:getChineseScript()
     return self.chinese_script or "original"
+end
+
+function ReaderChinese:getOriginalScript(doc_props)
+    if not self.original_script_detected then
+        local file = self.document and self.document.file
+        local props = doc_props or (self.ui and self.ui.doc_props)
+        self.original_script = EpubConverter.detectOriginalScript(file, props)
+        self.original_script_detected = true
+    end
+    return self.original_script
+end
+
+function ReaderChinese:isScriptSelectable(script)
+    if script == "original" then
+        return true
+    end
+    local orig = self:getOriginalScript()
+    if orig == "traditional" and script == "traditional" then
+        return false
+    end
+    if orig == "simplified" and script == "simplified" then
+        return false
+    end
+    return true
 end
 
 function ReaderChinese:prepareEffectiveFile()
@@ -87,7 +113,26 @@ function ReaderChinese:onReadSettings(config)
         self.convert_punctuation = G_reader_settings:nilOrTrue("chinese_convert_punctuation")
     end
 
+    self.original_script = nil
+    self.original_script_detected = false
+    self:getOriginalScript(config:readSetting("doc_props"))
+    if self.chinese_script ~= "original" and not self:isScriptSelectable(self.chinese_script) then
+        self.chinese_script = "original"
+    end
+
     self:prepareEffectiveFile()
+end
+
+function ReaderChinese:onReaderReady()
+    if self.ui and self.ui.doc_props then
+        local lang_hint = EpubConverter.detectScriptFromLanguage(self.ui.doc_props.language)
+        if lang_hint == "other" then
+            self.original_script = nil
+        elseif self.original_script == nil
+                and (lang_hint == "traditional" or lang_hint == "simplified") then
+            self.original_script = lang_hint
+        end
+    end
 end
 
 function ReaderChinese:_applyAndReload(notification_text)
@@ -130,6 +175,14 @@ end
 
 function ReaderChinese:onSetChineseScript(script)
     script = normalizeScript(script)
+    if not self:isScriptSelectable(script) then
+        if script == "traditional" then
+            Notification:notify(_("Original document is already in Traditional Chinese."))
+        elseif script == "simplified" then
+            Notification:notify(_("Original document is already in Simplified Chinese."))
+        end
+        return true
+    end
     if script == self.chinese_script then
         return true
     end
@@ -213,6 +266,9 @@ function ReaderChinese:genChineseScriptMenu()
             help_text = item.help_text,
             radio = true,
             separator = idx == #script_items,
+            enabled_func = function()
+                return self:isScriptSelectable(item.id)
+            end,
             checked_func = function()
                 return self:getChineseScript() == item.id
             end,

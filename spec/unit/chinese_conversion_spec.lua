@@ -212,4 +212,76 @@ describe("Chinese script conversion (OpenCC & EPUB)", function()
             assert.is_truthy(by_path["OEBPS/content.opf"].data:find("<dc:title>軟體</dc:title>", 1, true))
         end)
     end)
+
+    describe("Original script detection", function()
+        it("detects Traditional vs Simplified Chinese from text while ignoring CSS and Japanese", function()
+            assert.are.equal("traditional", EpubConverter.detectScriptFromText(
+                "這是一個關於軟體與資訊閱讀器的繁體中文測試段落，用來確認閱讀方向與標點符號。"
+            ))
+            assert.are.equal("simplified", EpubConverter.detectScriptFromText(
+                "这是一个关于软件与信息阅读器的简体中文测试段落，用来确认阅读方向与标点符号。"
+            ))
+            -- Ignores CSS font names in <style> blocks
+            local simp_with_tc_css = [[
+                <html><head><style>body { font-family: "微軟正黑體", "思源宋體", "標楷體"; }</style></head>
+                <body><p>这是一个关于软件与信息阅读器的简体中文测试段落，用来确认阅读方向。</p></body></html>
+            ]]
+            assert.are.equal("simplified", EpubConverter.detectScriptFromText(simp_with_tc_css, true))
+            -- Does not misclassify Japanese text with Shinjitai kanji as Simplified Chinese
+            local jp_text = "これは日本語の小説のテストです。国や学校や図書館についての文章を読んでいます。"
+            assert.are.equal("other", EpubConverter.detectScriptFromText(jp_text))
+        end)
+
+        it("detects script from original EPUB content even when metadata is generic or missing", function()
+            local function makeMockArchiver(html)
+                local entries = {
+                    { path = "OEBPS/ch1.xhtml", mode = "file", size = #html, data = html },
+                }
+                return {
+                    Reader = {
+                        new = function()
+                            return {
+                                open = function() return true end,
+                                iterate = function()
+                                    local idx = 0
+                                    return function()
+                                        idx = idx + 1
+                                        return entries[idx]
+                                    end
+                                end,
+                                extractToMemory = function(_, path)
+                                    for _, e in ipairs(entries) do
+                                        if e.path == path then return e.data end
+                                    end
+                                end,
+                                close = function() end,
+                            }
+                        end,
+                    },
+                }
+            end
+
+            local trad_html = "<p>這本書的內容全部使用繁體中文撰寫，討論閱讀器與軟體開發。</p>"
+            local simp_html = "<p>这本书的内容全部使用简体中文撰写，讨论阅读器与软件开发。</p>"
+            -- Generic "zh" metadata still resolves from content
+            assert.are.equal("traditional", EpubConverter.detectOriginalScript(
+                "/fake/trad.epub", { language = "zh" }, makeMockArchiver(trad_html)
+            ))
+            assert.are.equal("simplified", EpubConverter.detectOriginalScript(
+                "/fake/simp.epub", { language = "zh" }, makeMockArchiver(simp_html)
+            ))
+            -- Content wins even if metadata was mislabeled
+            assert.are.equal("simplified", EpubConverter.detectOriginalScript(
+                "/fake/simp.epub", { language = "zh-TW" }, makeMockArchiver(simp_html)
+            ))
+            -- Falls back to metadata when text has no Chinese characters (e.g. image-only book)
+            assert.are.equal("traditional", EpubConverter.detectOriginalScript(
+                "/fake/img.epub", { language = "zh-TW" }, makeMockArchiver("<p><img src='p1.jpg'/></p>")
+            ))
+            -- Returns nil for Japanese documents
+            assert.is_nil(EpubConverter.detectOriginalScript(
+                "/fake/jp.epub", { language = "ja" }, makeMockArchiver("<p>これは日本語の本です。</p>")
+            ))
+        end)
+    end)
 end)
