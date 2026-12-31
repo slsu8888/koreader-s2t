@@ -11,6 +11,7 @@ on:
     branches:
       - "feat/chinese-script-and-reading-direction"
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
