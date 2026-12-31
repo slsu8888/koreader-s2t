@@ -52,6 +52,54 @@ msgstr "阅读方向：竖排（从右到左）。"
 msgid "Set default reading direction to %1?"
 msgstr "是否将默认阅读方向设为“%1”？"
 
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Center vertical punctuation"
+msgstr "竖排标点居中"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Center fullwidth punctuation marks (、。，．：；) in vertical text per Traditional Chinese (Taiwan) conventions."
+msgstr "竖排时将全角标点符号（、。，．：；）按繁体中文（台湾）排版习惯居中显示。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Centered vertical punctuation enabled."
+msgstr "已开启竖排标点居中。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Centered vertical punctuation disabled."
+msgstr "已关闭竖排标点居中。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Enable centered vertical punctuation by default?"
+msgstr "是否默认开启“竖排标点居中”？"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Disable centered vertical punctuation by default?"
+msgstr "是否默认关闭“竖排标点居中”？"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Combine short letters and numbers"
+msgstr "英数自动纵中横"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Keep short runs of 1–2 ASCII letters or digits horizontal in vertical text, such as 3D, AI, or 12."
+msgstr "竖排时自动将 1～2 位英文字母或数字（如 3D、AI、12）转正横排显示。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Auto upright short letters and numbers enabled."
+msgstr "已开启英数自动纵中横。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Auto upright short letters and numbers disabled."
+msgstr "已关闭英数自动纵中横。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Enable auto upright short letters and numbers by default?"
+msgstr "是否默认开启“英数自动纵中横”？"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Disable auto upright short letters and numbers by default?"
+msgstr "是否默认关闭“英数自动纵中横”？"
+
 #: frontend/apps/reader/modules/readerchinese.lua
 msgid "Chinese script"
 msgstr "中文简繁转换"

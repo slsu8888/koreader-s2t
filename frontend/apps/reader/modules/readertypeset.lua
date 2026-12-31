@@ -18,6 +18,9 @@ local ReaderTypeset = WidgetContainer:extend{
     css_menu_title = C_("CSS", "Style"),
     css = nil,
     reading_direction = "original",
+    vertical_centered_punct = false,
+    vertical_centered_punct_is_default = false,
+    vertical_auto_tcy = true,
     unscaled_margins = nil,
 }
 
@@ -46,11 +49,50 @@ figure, figcaption, pre, table, tr, td, th {
 }
 ]]
 
+local AUTO_TCY_CSS = [[
+html, body { -cr-hint: auto-tcy; }
+]]
+
+local CENTERED_VERT_PUNCT_CSS = [[
+html, body { -cr-hint: centered-vert-punct; }
+]]
+
 local function normalizeReadingDirection(value)
     if value == "horizontal" or value == "vertical" or value == "original" then
         return value
     end
     return "original"
+end
+
+local function isTraditionalChineseLocale(lang)
+    if type(lang) ~= "string" then
+        return false
+    end
+    local lower = lang:lower()
+    return lower:match("^zh[_%-]tw") ~= nil
+        or lower:match("^zh[_%-]hk") ~= nil
+        or lower:match("^zh[_%-]mo") ~= nil
+        or lower:match("^zh[_%-]hant") ~= nil
+end
+
+local function isJapaneseDocLanguage(doc_props)
+    local lang = doc_props and doc_props.language
+    if type(lang) ~= "string" then
+        return false
+    end
+    local lower = lang:lower()
+    return lower == "ja" or lower:match("^ja[_%-]") ~= nil or lower == "jpn"
+end
+
+local function defaultVerticalCenteredPunct(doc_props)
+    if isTraditionalChineseLocale(doc_props and doc_props.language) then
+        return true
+    end
+    local ui_lang = G_reader_settings and G_reader_settings:readSetting("language")
+    if not isTraditionalChineseLocale(ui_lang) then
+        return false
+    end
+    return not isJapaneseDocLanguage(doc_props)
 end
 
 function ReaderTypeset:init()
@@ -75,6 +117,22 @@ function ReaderTypeset:onReadSettings(config)
         self.reading_direction = "vertical"
     else
         self.reading_direction = normalizeReadingDirection(G_reader_settings:readSetting("reading_direction"))
+    end
+    local saved_auto_tcy = config:readSetting("vertical_auto_tcy")
+    if saved_auto_tcy == nil then
+        saved_auto_tcy = G_reader_settings:readSetting("vertical_auto_tcy")
+    end
+    self.vertical_auto_tcy = saved_auto_tcy ~= false
+    local saved_centered_punct = config:readSetting("vertical_centered_punct")
+    if saved_centered_punct == nil then
+        saved_centered_punct = G_reader_settings:readSetting("vertical_centered_punct")
+    end
+    if saved_centered_punct == nil then
+        self.vertical_centered_punct_is_default = true
+        self.vertical_centered_punct = defaultVerticalCenteredPunct(config:readSetting("doc_props"))
+    else
+        self.vertical_centered_punct_is_default = false
+        self.vertical_centered_punct = saved_centered_punct == true
     end
     local tweaks_css = self:getAppendedStyleSheet()
     self.ui.document:setStyleSheet(self.css, tweaks_css)
@@ -146,18 +204,43 @@ function ReaderTypeset:onReaderReady()
             self:setStyleSheet(css or self.ui.document.default_css)
         end
     end
+    if self.vertical_centered_punct_is_default then
+        local resolved = defaultVerticalCenteredPunct(self.ui.doc_props)
+        if resolved ~= self.vertical_centered_punct then
+            self.vertical_centered_punct = resolved
+            self:onApplyStyleSheet()
+        end
+    end
 end
 
 function ReaderTypeset:onSaveSettings()
     self.ui.doc_settings:saveSetting("css", self.css)
 end
 
+function ReaderTypeset:isVerticalActive()
+    if self.reading_direction == "horizontal" then
+        return false
+    end
+    if self.reading_direction == "vertical" then
+        return true
+    end
+    return (self.ui.document and self.ui.document.hasVerticalContent
+        and self.ui.document:hasVerticalContent()) or false
+end
+
 function ReaderTypeset:getAppendedStyleSheet()
     local tweaks_css = self.ui.styletweak:getCssText() or ""
-    if self.reading_direction == "vertical" then
-        return tweaks_css .. "\n" .. VERTICAL_READING_CSS
-    elseif self.reading_direction == "horizontal" then
+    if self.reading_direction == "horizontal" then
         return tweaks_css .. "\n" .. HORIZONTAL_READING_CSS
+    end
+    if self.reading_direction == "vertical" then
+        tweaks_css = tweaks_css .. "\n" .. VERTICAL_READING_CSS
+    end
+    if self.vertical_auto_tcy then
+        tweaks_css = tweaks_css .. "\n" .. AUTO_TCY_CSS
+    end
+    if self.vertical_centered_punct then
+        tweaks_css = tweaks_css .. "\n" .. CENTERED_VERT_PUNCT_CSS
     end
     return tweaks_css
 end
@@ -214,6 +297,33 @@ function ReaderTypeset:onToggleVerticalReading(toggle)
     return self:onSetReadingDirection(toggle and "vertical" or "original")
 end
 
+function ReaderTypeset:onToggleVerticalCenteredPunct(toggle)
+    if toggle == nil then
+        toggle = not self.vertical_centered_punct
+    end
+    self.vertical_centered_punct = toggle
+    self.vertical_centered_punct_is_default = false
+    self.ui.doc_settings:saveSetting("vertical_centered_punct", toggle)
+    self:onApplyStyleSheet()
+    Notification:notify(toggle
+        and _("Centered vertical punctuation enabled.")
+        or _("Centered vertical punctuation disabled."))
+    return true
+end
+
+function ReaderTypeset:onToggleVerticalAutoTcy(toggle)
+    if toggle == nil then
+        toggle = not self.vertical_auto_tcy
+    end
+    self.vertical_auto_tcy = toggle
+    self.ui.doc_settings:saveSetting("vertical_auto_tcy", toggle)
+    self:onApplyStyleSheet()
+    Notification:notify(toggle
+        and _("Auto upright short letters and numbers enabled.")
+        or _("Auto upright short letters and numbers disabled."))
+    return true
+end
+
 function ReaderTypeset:makeDefaultReadingDirection(direction, label, touchmenu_instance)
     UIManager:show(ConfirmBox:new{
         text = T(_("Set default reading direction to %1?"), label),
@@ -247,11 +357,12 @@ function ReaderTypeset:genReadingDirectionMenu()
         },
     }
     local sub_table = {}
-    for _, item in ipairs(items) do
+    for idx, item in ipairs(items) do
         table.insert(sub_table, {
             text = item.text,
             help_text = item.help_text,
             radio = true,
+            separator = idx == #items,
             checked_func = function()
                 return self:getReadingDirection() == item.id
             end,
@@ -264,6 +375,61 @@ function ReaderTypeset:genReadingDirectionMenu()
             end,
         })
     end
+
+    table.insert(sub_table, {
+        text = _("Center vertical punctuation"),
+        help_text = _("Center fullwidth punctuation marks (、。，．：；) in vertical text per Traditional Chinese (Taiwan) conventions."),
+        checked_func = function()
+            return self:isVerticalActive() and self.vertical_centered_punct
+        end,
+        enabled_func = function()
+            return self:isVerticalActive()
+        end,
+        callback = function(touchmenu_instance)
+            self:onToggleVerticalCenteredPunct()
+            if touchmenu_instance then touchmenu_instance:updateItems() end
+        end,
+        hold_callback = function(touchmenu_instance)
+            local next_val = not self.vertical_centered_punct
+            UIManager:show(ConfirmBox:new{
+                text = next_val
+                    and _("Enable centered vertical punctuation by default?")
+                    or _("Disable centered vertical punctuation by default?"),
+                ok_callback = function()
+                    G_reader_settings:saveSetting("vertical_centered_punct", next_val)
+                    if touchmenu_instance then touchmenu_instance:updateItems() end
+                end,
+            })
+        end,
+    })
+
+    table.insert(sub_table, {
+        text = _("Combine short letters and numbers"),
+        help_text = _("Keep short runs of 1–2 ASCII letters or digits horizontal in vertical text, such as 3D, AI, or 12."),
+        checked_func = function()
+            return self:isVerticalActive() and self.vertical_auto_tcy
+        end,
+        enabled_func = function()
+            return self:isVerticalActive()
+        end,
+        callback = function(touchmenu_instance)
+            self:onToggleVerticalAutoTcy()
+            if touchmenu_instance then touchmenu_instance:updateItems() end
+        end,
+        hold_callback = function(touchmenu_instance)
+            local next_val = not self.vertical_auto_tcy
+            UIManager:show(ConfirmBox:new{
+                text = next_val
+                    and _("Enable auto upright short letters and numbers by default?")
+                    or _("Disable auto upright short letters and numbers by default?"),
+                ok_callback = function()
+                    G_reader_settings:saveSetting("vertical_auto_tcy", next_val)
+                    if touchmenu_instance then touchmenu_instance:updateItems() end
+                end,
+            })
+        end,
+    })
+
     return sub_table
 end
 

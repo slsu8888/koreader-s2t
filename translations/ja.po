@@ -52,6 +52,54 @@ msgstr "読書方向：縦書き（右から左）。"
 msgid "Set default reading direction to %1?"
 msgstr "デフォルトの読書方向を「%1」に設定しますか？"
 
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Center vertical punctuation"
+msgstr "縦書き句読点を中央配置"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Center fullwidth punctuation marks (、。，．：；) in vertical text per Traditional Chinese (Taiwan) conventions."
+msgstr "縦書き時に全角句読点（、。，．：；）を繁体字中国語（台湾）の組版に合わせて中央配置します。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Centered vertical punctuation enabled."
+msgstr "縦書き句読点の中央配置を有効にしました。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Centered vertical punctuation disabled."
+msgstr "縦書き句読点の中央配置を無効にしました。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Enable centered vertical punctuation by default?"
+msgstr "「縦書き句読点を中央配置」をデフォルトで有効にしますか？"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Disable centered vertical punctuation by default?"
+msgstr "「縦書き句読点を中央配置」をデフォルトで無効にしますか？"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Combine short letters and numbers"
+msgstr "英数字の自動縦中横"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Keep short runs of 1–2 ASCII letters or digits horizontal in vertical text, such as 3D, AI, or 12."
+msgstr "縦書き時に 1〜2 文字の半角英数字（3D、AI、12 など）を自動的に縦中横で表示します。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Auto upright short letters and numbers enabled."
+msgstr "英数字の自動縦中横を有効にしました。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Auto upright short letters and numbers disabled."
+msgstr "英数字の自動縦中横を無効にしました。"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Enable auto upright short letters and numbers by default?"
+msgstr "「英数字の自動縦中横」をデフォルトで有効にしますか？"
+
+#: frontend/apps/reader/modules/readertypeset.lua
+msgid "Disable auto upright short letters and numbers by default?"
+msgstr "「英数字の自動縦中横」をデフォルトで無効にしますか？"
+
 #: frontend/apps/reader/modules/readerchinese.lua
 msgid "Chinese script"
 msgstr "中国語簡繁変換"
