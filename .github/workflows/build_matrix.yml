@@ -335,55 +335,57 @@ jobs:
         # symlinks (e.g. `data/dict`) to trip 7zip during artifact generation…
         run: make --assume-old=all skeleton update
 
-      - name: Restore Android debug keystore
+      - name: Restore Android signing keystore
         id: android-keystore-cache
         if: matrix.artifacts && startsWith(matrix.id, 'android-')
         uses: actions/cache/restore@v6.1.0
         with:
-          path: .ci-android-debug.keystore
-          key: ${{ inputs.cache_epoch }}-android-debug-keystore-v1
+          path: .ci-android-release.keystore
+          key: ${{ inputs.cache_epoch }}-android-release-keystore-v1
 
-      - name: Sign and verify Android APK
+      - name: Re-sign and verify Android APK
         if: matrix.artifacts && startsWith(matrix.id, 'android-')
         run: |
           set -euo pipefail
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           APKSIGNER="$(find "${SDK_DIR:-/}" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
-          ZIPALIGN="$(find "${SDK_DIR:-/}" -name zipalign -type f 2>/dev/null | sort -V | tail -n 1 || true)"
-          test -n "${APKSIGNER}" || { echo "ERROR: apksigner not found"; exit 1; }
-          if [[ ! -f .ci-android-debug.keystore ]]; then
+          if [[ ! -f .ci-android-release.keystore ]]; then
             keytool -genkeypair -noprompt -v \
-              -keystore .ci-android-debug.keystore \
-              -storepass android -keypass android \
-              -alias androiddebugkey \
+              -keystore .ci-android-release.keystore \
+              -storepass koreaders2t -keypass koreaders2t \
+              -alias koreader \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=KOReader S2T,O=Android,C=US"
+              -dname "CN=KOReader S2T,OU=KOReader S2T,O=KOReader S2T,C=TW"
           fi
           for apk in koreader-*.apk; do
             [[ -f "${apk}" ]] || continue
-            if ! "${APKSIGNER}" verify "${apk}" >/dev/null 2>&1; then
-              if [[ -n "${ZIPALIGN}" ]]; then
-                "${ZIPALIGN}" -p -f 4 "${apk}" "${apk}.aligned"
-                mv "${apk}.aligned" "${apk}"
+            uber-apk-signer \
+              --ks .ci-android-release.keystore \
+              --ksAlias koreader \
+              --ksPass koreaders2t \
+              --ksKeyPass koreaders2t \
+              --allowResign \
+              --overwrite \
+              --verbose \
+              --apks "${apk}"
+            rm -f "${apk}.idsig"
+            if [[ -n "${APKSIGNER}" ]]; then
+              verify_out="$("${APKSIGNER}" verify --verbose --print-certs "${apk}")"
+              printf '%s\n' "${verify_out}"
+              if grep -q "Android Debug" <<<"${verify_out}"; then
+                echo "ERROR: APK is still signed with Android Debug key!"
+                exit 1
               fi
-              "${APKSIGNER}" sign \
-                --ks .ci-android-debug.keystore \
-                --ks-pass pass:android \
-                --key-pass pass:android \
-                --ks-key-alias androiddebugkey \
-                "${apk}"
-              rm -f "${apk}.idsig"
             fi
-            "${APKSIGNER}" verify --verbose "${apk}"
           done
 
-      - name: Save Android debug keystore
+      - name: Save Android signing keystore
         if: matrix.artifacts && startsWith(matrix.id, 'android-') && steps.android-keystore-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6.1.0
         with:
-          path: .ci-android-debug.keystore
-          key: ${{ inputs.cache_epoch }}-android-debug-keystore-v1
+          path: .ci-android-release.keystore
+          key: ${{ inputs.cache_epoch }}-android-release-keystore-v1
 
       - name: Upload artifacts
         if: matrix.artifacts
